@@ -268,6 +268,107 @@
     return { perTicket: perTicket, totalProb: totalProb, T: T };
   }
 
+  // --- ライン連動モデル（line1）パラメータ。台帳879R検証済み。値は変更禁止（根拠: /root/odds_probe/an/fit_line.mjs th3） ---
+  var LINE1_PARAMS = {
+    version: 'line1',
+    T: {
+      's-kyu': 2.338197822918646,
+      'a-kyu': 1.6524947813364679,
+      'a-chal': 1.7360528438603349,
+      'girls': 1.041401511741721,
+    },
+    a: 1.2046103866257991,
+    b: 0.9812796448463692,
+    d2: -0.4237725481846579,
+    d3: -1.7771261837555152,
+  };
+
+  /**
+   * ライン連動の的中確率モデル（line1）。既存 computeProbabilities と並走させる追加モデルで、
+   * 既存の確率・エンジン・UIには一切影響しない。
+   * 着順ごとに「同ラインの2人目(a)・3人目以降(b)」「1着が2番手(d2)・3番手以降(d3)」の
+   * 重み補正を掛ける Plackett-Luce 拡張。基準実装: /root/odds_probe/an/fit_line.mjs の
+   * prep/weights/orderProb（数値一致を検証済み）。
+   * @param {Object<string,number>} seitenScores 出走全員の車番(文字列)->晴天令スコア
+   * @param {string} grade 級班キー
+   * @param {Array<{labels:string[], cars:number[], type:string}>} tickets buildTickets() の結果
+   * @param {Array<number[]>} lines ライン（各ラインは先頭→番手→3番手の順の車番配列。単騎は1要素の配列として含む）
+   * @returns {{perTicket:Array<{labels:string[],cars:number[],type:string,prob:number}>, totalProb:number, T:number}}
+   */
+  function computeProbabilitiesLine(seitenScores, grade, tickets, lines) {
+    var ids = Object.keys(seitenScores).map(Number);
+    var n = ids.length;
+    var mean = 0, i;
+    for (i = 0; i < n; i++) mean += seitenScores[String(ids[i])];
+    mean = n > 0 ? mean / n : 0;
+    var variance = 0;
+    for (i = 0; i < n; i++) variance += Math.pow(seitenScores[String(ids[i])] - mean, 2);
+    variance = n > 0 ? variance / n : 0;
+    var sd = Math.sqrt(variance);
+
+    var z = {};
+    ids.forEach(function (id) {
+      z[id] = sd > 0 ? (seitenScores[String(id)] - mean) / sd : 0;
+    });
+
+    var T = LINE1_PARAMS.T[grade] !== undefined ? LINE1_PARAMS.T[grade] : OVERALL_T;
+
+    var w = {};
+    ids.forEach(function (id) { w[id] = Math.exp(z[id] / T); });
+
+    // ラインに属さない車は lineOf=undefined のまま（単騎は呼び出し側が1要素のラインとして
+    // lines に含める想定。含まれない車同士を誤って「同ライン」扱いしないよう、同ライン判定は
+    // 両方 undefined の場合も偽にする安全側実装にしている）。
+    var lineOf = {}, posOf = {};
+    (lines || []).forEach(function (line, li) {
+      (line || []).forEach(function (car, p) {
+        lineOf[car] = li;
+        posOf[car] = line.length >= 2 ? p : 0;
+      });
+    });
+
+    function sameLine(x, y) {
+      return lineOf[x] !== undefined && lineOf[y] !== undefined && lineOf[x] === lineOf[y];
+    }
+
+    function orderProb(order) {
+      var remaining = ids.slice();
+      var prob = 1;
+      for (var k = 0; k < order.length; k++) {
+        var sumW = 0;
+        var wk = {};
+        remaining.forEach(function (j) {
+          var x = w[j];
+          if (k === 0) {
+            var p = posOf[j];
+            if (p === 1) x *= Math.exp(LINE1_PARAMS.d2);
+            else if (p >= 2) x *= Math.exp(LINE1_PARAMS.d3);
+          } else if (k === 1) {
+            if (sameLine(j, order[0])) x *= Math.exp(LINE1_PARAMS.a);
+          } else {
+            if (sameLine(j, order[1])) {
+              x *= Math.exp(LINE1_PARAMS.a);
+            } else if (sameLine(j, order[0])) {
+              x *= Math.exp(LINE1_PARAMS.b);
+            }
+          }
+          wk[j] = x;
+          sumW += x;
+        });
+        prob *= wk[order[k]] / sumW;
+        remaining = remaining.filter(function (id) { return id !== order[k]; });
+      }
+      return prob;
+    }
+
+    var perTicket = tickets.map(function (t) {
+      return { labels: t.labels, cars: t.cars, type: t.type, prob: orderProb(t.cars) };
+    });
+    var totalProb = perTicket.reduce(function (s, t) { return s + t.prob; }, 0);
+
+    return { perTicket: perTicket, totalProb: totalProb, T: T };
+  }
+
   /**
    * 予算配分。mode='even'（既定）は均等（100円単位、端数は確率の高いチケットから100円ずつ加算）。
    * mode='sqrt' は確率の平方根に応じた傾斜配分（最大剰余法、100円単位）。
@@ -348,6 +449,8 @@
     isTailOfThreeCarLine: isTailOfThreeCarLine,
     judgeTier: judgeTier,
     computeProbabilities: computeProbabilities,
+    computeProbabilitiesLine: computeProbabilitiesLine,
+    LINE1_PARAMS: LINE1_PARAMS,
     allocateBudget: allocateBudget,
   };
 });
