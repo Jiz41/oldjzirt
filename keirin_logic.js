@@ -540,10 +540,10 @@ function applyTacticalAdjustments(players, bankData, lines, seriInfos) {
     const positionMap = getPlayerPositions(lines);
 
     const cantoThreshold = 32;
-    const makuriPenalty = (canto > cantoThreshold) ? 1.25 : 1.0;
+    const makuriPenalty = (canto > cantoThreshold) ? 1.05 : 1.0;
 
     if (canto > cantoThreshold) {
-        app.logMessage(`[展開層] カント${canto}度 > ${cantoThreshold}度 → 捲り補正×1.25`);
+        app.logMessage(`[展開層] カント${canto}度 > ${cantoThreshold}度 → 捲り補正×1.05`);
     }
 
     const warpBoostTargets = [];
