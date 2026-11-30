@@ -1,7 +1,7 @@
 (function(app) {
 
-// 真自在律 Ver11.3.0
-// LOGIC VERSION: 11.3.0
+// 真自在律
+// 現行の版は app.LOGIC_VERSION を参照（下記の版注記は過去の版の記録）
 // 【V11.3.0】審眼八卦（SNGN）を削除。applyShinganHakke()本体・呼び出し、sendLogの
 //            _sgAnySwitchOnスキップ分岐を除去し、sendLogは常時実行。未使用のため。
 // 【V11.2.0】K2採用：晴天令の合成における競走得点項を二乗（1188行、1行変更）。
