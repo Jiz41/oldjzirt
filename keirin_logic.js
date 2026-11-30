@@ -102,7 +102,8 @@
 // 【V7.3】消耗ペナルティ適用拡大 ＆ 複数競り表示修正。
 // ------------------------------------------------------------------------------------
 
-app.LOGIC_VERSION = '11.3.0';
+// 版表記は2026-11-30からλ番号（スコアか買い目が変わり得る時だけ上げる）。旧番号との対応は docs/lambda_version_map.md。
+app.LOGIC_VERSION = 'λ2';
 
 // R_BIAS       : 競走得点の影響度スケール（S級は得点差が直結、チャレンジは薄める）
 // RECENT_WEIGHT: 近況着順の重み（チャレンジは調子ムラが大きいので上げる）
@@ -543,7 +544,7 @@ function applyTacticalAdjustments(players, bankData, lines, seriInfos) {
     const makuriPenalty = (canto > cantoThreshold) ? 1.05 : 1.0;
 
     if (canto > cantoThreshold) {
-        app.logMessage(`[展開層] カント${canto}度 > ${cantoThreshold}度 → 捲り補正×1.05`);
+        app.logMessage(`[展開層] カント${canto}度 > ${cantoThreshold}度 → 自の捲り評価 ÷1.05`);
     }
 
     const warpBoostTargets = [];
