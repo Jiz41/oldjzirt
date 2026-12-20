@@ -73,14 +73,14 @@
 ---
 
 ### `applyTacticalAdjustments(players, bankData, lines, seriInfos)`
-**何をするか**: カントペナルティ（捲り）・イン突きワープブーストを計算し `cantoMakuriPenalty` と `warpBoost` を付与する。
+**何をするか**: カントペナルティ（捲り）を計算し `cantoMakuriPenalty` を付与する（2026-12-20、λ3でイン突きワープブーストは削除。`warpBoost` は出力形維持のため scores.base に固定値1.0で残る）。
 
 | 項目 | 内容 |
 |---|---|
 | 依存する関数・変数 | `getPlayerPositions(lines)`, `CalculationSnapshot.tactical`, `app.logMessage` |
-| 影響を与える関数・変数 | `runScenarioSimulation`（`p.final_score /= p.cantoMakuriPenalty`, `p.final_score *= p.warpBoost`）, `shakkou_donperi_core.js` |
-| **副作用ポイント** | `players` 配列を直接変異。捲りペナルティは `canto > 32度 && style === '自'` にのみ適用（2026-11-28訂正：旧記載は'両'で実コードと不一致。係数は÷1.05、00d6c03で÷1.25から変更）。ワープブーストは競り情報の勝者が全体2番手のときのみ発動 |
-| 境界条件 | カント閾値: 32度。ワープブースト対象: 全体3〜4番手の選手のみ（×1.35）。`seriInfos` が空または null の場合はワープ非発動 |
+| 影響を与える関数・変数 | `runScenarioSimulation`（`p.final_score /= p.cantoMakuriPenalty`）, `shakkou_donperi_core.js` |
+| **副作用ポイント** | `players` 配列を直接変異。捲りペナルティは `canto > 32度 && style === '自'` にのみ適用（2026-11-28訂正：旧記載は'両'で実コードと不一致。係数は÷1.05、00d6c03で÷1.25から変更）。ワープブーストはλ3で削除 |
+| 境界条件 | カント閾値: 32度（ワープブーストはλ3で削除）|
 
 ---
 
