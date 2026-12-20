@@ -103,7 +103,7 @@
 // ------------------------------------------------------------------------------------
 
 // 版表記は2026-11-30からλ番号（スコアか買い目が変わり得る時だけ上げる）。旧番号との対応は docs/lambda_version_map.md。
-app.LOGIC_VERSION = 'λ2';
+app.LOGIC_VERSION = 'λ3';
 
 // R_BIAS       : 競走得点の影響度スケール（S級は得点差が直結、チャレンジは薄める）
 // RECENT_WEIGHT: 近況着順の重み（チャレンジは調子ムラが大きいので上げる）
@@ -1569,7 +1569,25 @@ function displayResults({
     const excludeL = prelimKouten?.targetL?.id ?? null;
 
     const seitenreiBox  = document.getElementById('seitenrei-output');
-    const seitenreiBets = generateSeitenreiBets(tenunIndexData.rankingWithData, basePlayers, tenkaiPattern, excludeL);
+    let seitenreiBets = generateSeitenreiBets(tenunIndexData.rankingWithData, basePlayers, tenkaiPattern, excludeL);
+    // 3人選びと特異点L選びの循環を不動点まで反復して解く。Lは最終の3人を除いて選んだ本L。
+    // 仮Lのまま3人を選ぶと、本Lと食い違う（台帳3,979Rの測定で、決裁電卓8点+0.55pt・晴天令+0.38ptの有意な改善）。
+    {
+        const seenL = new Set([excludeL]); let ex = excludeL;
+        for (let it = 0; it < 4; it++) {
+            const sel = seitenreiBets ? seitenreiBets.sanrentan[0] : null;
+            if (!sel) break;
+            const selSet = new Set(sel);
+            const rk = [...sel.map(id => tenunIndexData.rankingWithData.find(p => p.id === id)),
+                        ...tenunIndexData.rankingWithData.filter(p => !selSet.has(p.id))].filter(Boolean);
+            const kb = generateKoutenreiBets(rk, selSet, lines, tenunIndexData.koutenRankingWithData || []);
+            const pl = kb && kb.targetL ? kb.targetL.id : null;
+            if (pl === ex || pl == null) break;
+            if (seenL.has(pl)) break;
+            seenL.add(pl); ex = pl;
+            seitenreiBets = generateSeitenreiBets(tenunIndexData.rankingWithData, basePlayers, tenkaiPattern, ex);
+        }
+    }
     if (seitenreiBox && seitenreiBets) {
         let html = '<h4>☀️ 晴天令</h4><strong>三連単</strong><ul>';
         seitenreiBets.sanrentan.forEach(b => html += `<li>${formatOrderedBet(b)}</li>`);
