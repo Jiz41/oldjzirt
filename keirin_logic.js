@@ -437,7 +437,7 @@ function getKururuAdjustment(p, direction, speed, isGirls, lineInput, BANK_DATA,
     if (v <= 3.0) {
         kp = v * 0.05;
     } else if (v <= 7.0) {
-        kp = 0.15 + Math.pow((v - 3.0), 1.8) * 0.085;
+        kp = 0.15 + Math.pow((v - 3.0), 2.0) * 0.0225;
     } else {
         kp = 0.51 + Math.pow((v - 7.0), 3.0) * 0.3;
     }
