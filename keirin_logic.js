@@ -383,7 +383,7 @@ function resetSnapshot() {
     race_id: "",
     bank: { straight: 0, canto: 0, alpha: 0, beta: 0, keirin_bias: {} },
     line_coop: {},
-    tactical: { warpBoost: {}, cantoPenalty: 1.0, cantoMakuriPenalty: {} },
+    tactical: { cantoPenalty: 1.0, cantoMakuriPenalty: {} },
     wind_physics: { finalAdj: {}, v: 0 },
     physical: { physicalPenalty: {} },
     seri: { seri_coef: {}, seri_bonuses: [], seri_info: [] },
@@ -534,7 +534,9 @@ function applyPhysicalPenalty(players, bankData, lines) {
 }
 
 // ====================================================================================
-// 展開層：カント・イン突き（V9.0）
+// 展開層：カント（イン突きは削除）
+// イン突き削除(2026-12): 台帳47Rで一度も発動せず、全ラインに掛けると晴天令で-0.19ptの
+// 有意な悪化のため
 // ====================================================================================
 function applyTacticalAdjustments(players, bankData, lines, seriInfos) {
     const canto = bankData.canto || 30;
@@ -547,38 +549,10 @@ function applyTacticalAdjustments(players, bankData, lines, seriInfos) {
         app.logMessage(`[展開層] カント${canto}度 > ${cantoThreshold}度 → 自の捲り評価 ÷1.05`);
     }
 
-    const warpBoostTargets = [];
-
-    if (seriInfos && seriInfos.length > 0) {
-        seriInfos.forEach(seri => {
-            const winnerPos = positionMap[seri.winner];
-            if (winnerPos && winnerPos.position === 2) {
-                app.logMessage(`[展開層] 番手選手${seri.winner}が競り勝利 → イン突き（ワープ）発動`);
-                Object.keys(positionMap).forEach(id => {
-                    const pos = positionMap[id];
-                    if (pos.position >= 3 && pos.position <= 4) {
-                        warpBoostTargets.push(Number(id));
-                    }
-                });
-            }
-        });
-    }
-
     players.forEach(p => {
         const pos = positionMap[p.id];
         p.cantoMakuriPenalty = (p.style === '自') ? makuriPenalty : 1.0;
         CalculationSnapshot.tactical.cantoMakuriPenalty[p.id] = p.cantoMakuriPenalty;
-
-        if (warpBoostTargets.includes(p.id)) {
-            // イン突き（ワープ）ブースト ×1.35
-            // 番手が競りを制しインを突いた際、外の選手を一気に抜き去る経験則的優位
-            // 約35%のアドバンテージは実戦上の「イン突きはそういうもの」に準拠
-            p.warpBoost = 1.35;
-            app.logMessage(`[展開層] 選手${p.id}: イン突き（ワープ）ブースト ×1.35`);
-        } else {
-            p.warpBoost = 1.0;
-        }
-        CalculationSnapshot.tactical.warpBoost[p.id] = p.warpBoost;
     });
 
     return players;
@@ -1152,7 +1126,6 @@ function runScenarioSimulation(basePlayers, allSeriInfos, settings, BANK_DATA, a
             p.final_score = (applyKoutenrei ? p.score : (p.score * p.score)) * p.c_score_adj * p.c_wmark * p.c_recent * p.c_s1 * p.c_b1 * p.c_l * p.c_e * p.c_local; // [K2] 晴天令のみ競走得点項の重みを2倍（乗算合成のためscoreを二乗＝log空間で指数×2）
             p.final_score *= (p.physicalPenalty     || 1.0);  // 物理層：直線短ペナルティ
             p.final_score /= (p.cantoMakuriPenalty  || 1.0);  // 展開層：高カント捲りコスト
-            p.final_score *= (p.warpBoost           || 1.0);  // 展開層：イン突きブースト
             const res = getKururuAdjustment(p, direction, speed, isGirls, lineInput, BANK_DATA);
             p.final_score *= res.adj;
             p.v_for_wager  = res.v;
@@ -1418,7 +1391,7 @@ app.calculatePrediction = async function(guardedData) {
         // physicalPenalty / warpBoost / cantoMakuriPenalty をscores.baseに反映
         CalculationSnapshot.scores.base.forEach(p => {
             p.physicalPenalty    = CalculationSnapshot.physical.physicalPenalty[p.id]          || 1.0;
-            p.warpBoost          = CalculationSnapshot.tactical.warpBoost[p.id]                || 1.0;
+            p.warpBoost          = 1.0; // イン突き削除後も出力形を保つ固定値
             p.cantoMakuriPenalty = CalculationSnapshot.tactical.cantoMakuriPenalty[p.id]       || 1.0;
         });
 
